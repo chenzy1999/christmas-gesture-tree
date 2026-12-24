@@ -1,0 +1,36 @@
+# ── 依赖与构建产物（本地保留，由 npm install / npm run build 可再生成）──
+node_modules/
+dist/
+/build/
+/coverage/
+
+# ── 本地验收 / 浏览器调试产物 ──
+.playwright-cli/
+.playwright/
+test-results/
+playwright-report/
+*.log
+info-hover.png
+
+# ── WorkBuddy 项目工作记录（本地保留，仅不入库）──
+.workbuddy/
+
+# ── 打包备份快照（仓库本身即版本管理，无需入库）──
+*.zip
+
+# ── 本地保留、不入库的目录 ──
+/christmas-gesture-tree/
+
+# ── 系统 / 编辑器 ──
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*~
+
+# ── 凭证 / 环境变量（防止后续误提交）──
+.env
+.env.*
+*.pem
+*.key

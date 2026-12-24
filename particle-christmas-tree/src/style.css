@@ -1,0 +1,137 @@
+:root {
+  --gold: #ffc45c;
+  --gold-dim: rgba(255, 196, 92, .42);
+  --line: rgba(255, 196, 92, .18);
+  --panel: rgba(14, 10, 5, .72);
+}
+
+* { box-sizing: border-box; }
+html, body { width: 100%; height: 100%; margin: 0; }
+body {
+  background: #000;
+  color: var(--gold);
+  font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+#scene { display: block; width: 100vw; height: 100vh; height: 100dvh; }
+
+.ui { position: fixed; z-index: 4; }
+/* 全屏后按 H：必须盖过 info-show 的特异性规则，否则说明框与控制胶囊仍会露出来 */
+body.clean .ui, body.clean .ui * {
+  opacity: 0 !important; visibility: hidden !important; pointer-events: none !important;
+}
+.ui { transition: opacity .25s ease, visibility .25s ease; }
+
+#diag {
+  top: 44px; left: 20px;
+  margin: 0; padding: 8px 10px;
+  font: 10px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color: rgba(255, 220, 170, .78);
+  background: rgba(10, 8, 4, .74);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  white-space: pre;
+  pointer-events: none;
+}
+#diag[hidden] { display: none; }
+
+/* 035：左下角不再有「使用说明」胶囊，#info-wrap 里直接常驻一个说明框；
+   由 body.info-show 驱动，唯一隐藏入口是全屏后按 H 的 body.clean，退出全屏由 JS 清掉 */
+#info-wrap {
+  left: 20px; bottom: 20px;
+  outline: none;
+}
+#info-panel {
+  position: static;   /* 035：不再是胶囊上方的浮层，直接是 wrap 的内容 */
+  width: 268px; padding: 12px 14px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  backdrop-filter: blur(10px);
+  color: rgba(255, 220, 170, .78);
+  opacity: 0; visibility: hidden; pointer-events: none;
+  transform: translateY(4px);
+  transition: opacity .18s ease, visibility .18s ease, transform .18s ease;
+}
+/* 035：说明框与控制胶囊都由 body.info-show 驱动，非全屏恒展开 */
+body.info-show #info-panel {
+  opacity: 1; visibility: visible; transform: none; pointer-events: auto;
+}
+#info-panel .title { color: var(--gold); letter-spacing: .1em; margin-bottom: 8px; }
+/* 038：标题旁的括号注明，弱化字号与颜色，不抢「使用说明」主标题 */
+#info-panel .title .note {
+  margin-left: 4px;
+  color: rgba(255, 220, 170, .48); font-size: 10px; letter-spacing: 0;
+}
+#info-panel .row { display: flex; justify-content: space-between; gap: 12px; line-height: 1.9; }
+#info-panel .row b { font-weight: normal; color: rgba(255, 220, 170, .95); }
+#info-panel .row span { color: rgba(255, 220, 170, .55); }
+#info-panel .keys {
+  margin-top: 8px; padding-top: 8px;
+  border-top: 1px solid var(--line);
+  color: rgba(255, 220, 170, .5); line-height: 1.8;
+}
+/* 摄像头状态 / 权限失败兜底也收进小窗，不在画面上留文字 */
+#info-status {
+  margin-top: 8px; padding-top: 8px;
+  border-top: 1px solid var(--line);
+  color: rgba(255, 196, 92, .62); font-size: 10px; line-height: 1.6;
+}
+#info-status:empty { display: none; }
+
+/* 控制胶囊：四形态 + 全屏 + 开启/关闭手势，与说明框同显隐 */
+#dock {
+  bottom: 20px; left: 50%; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 6px;
+  padding: 6px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  backdrop-filter: blur(10px);
+  opacity: 0; visibility: hidden; pointer-events: none;
+  transition: opacity .25s ease, visibility .25s ease;
+}
+body.info-show #dock { opacity: 1; visibility: visible; pointer-events: auto; }
+#dock button {
+  appearance: none; cursor: pointer; white-space: nowrap;
+  padding: 5px 12px;
+  border: 1px solid transparent; border-radius: 999px;
+  background: transparent;
+  color: rgba(255, 220, 170, .62);
+  font: inherit; letter-spacing: .02em;
+  transition: color .18s ease, background .18s ease, border-color .18s ease;
+}
+#dock button:hover { color: #ffe0a8; background: rgba(255, 196, 92, .08); }
+#dock button.active {
+  color: #ffe0a8;
+  border-color: rgba(255, 196, 92, .42);
+  background: rgba(255, 196, 92, .12);
+}
+#dock button.on { color: var(--gold); }
+#dock .sep { width: 1px; height: 16px; background: var(--line); margin: 0 3px; }
+
+#preview {
+  right: 20px; top: 18px;
+  width: 152px; height: 114px;
+  border: 1px solid var(--line);
+  border-radius: 6px; overflow: hidden;
+  background: #050302;
+}
+#preview video, #preview canvas {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  object-fit: cover; transform: scaleX(-1);
+}
+
+@media (max-width: 640px) {
+  #info-wrap { left: 14px; bottom: 14px; }
+  #info-panel { width: min(268px, calc(100vw - 28px)); }
+  #dock {
+    /* 窄屏放顶部居中，避免两行胶囊压住左下的说明框 */
+    top: 14px; bottom: auto;
+    border-radius: 14px; flex-wrap: wrap; justify-content: center;
+    max-width: calc(100vw - 28px);
+  }
+  #dock button { padding: 5px 9px; }
+  #preview { width: 104px; height: 78px; right: 12px; top: 36px; }
+}

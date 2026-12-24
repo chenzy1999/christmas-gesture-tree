@@ -1,0 +1,16 @@
+# 保证不同平台 clone 后脚本可执行、换行符不被改写、二进制不被误转
+* text=auto
+
+*.js          text eol=lf
+*.mjs         text eol=lf
+*.css         text eol=lf
+*.html        text eol=lf
+*.json        text eol=lf
+*.md          text eol=lf
+*.yml         text eol=lf
+.gitignore    text eol=lf
+.gitattributes text eol=lf
+
+# 二进制资源
+*.wasm binary
+*.task binary

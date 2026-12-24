@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#000000" />
+  <title>粒子圣诞树 · 手势交互</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23ffc45c' d='M16 2l3.4 9.6H29l-7.8 5.9 3 9.7L16 21.3l-8.2 5.9 3-9.7L3 11.6h9.6z'/%3E%3C/svg%3E" />
+</head>
+<body>
+  <canvas id="scene"></canvas>
+
+  <!-- 手势判据实时诊断：默认隐藏；开启手势识别后一律不显示，保持画面纯净。
+       真机调阈值可在 console 用 window.particleTree.setDiag(true) 强制打开。 -->
+  <pre id="diag" class="ui" hidden></pre>
+
+  <!-- 035：不再有「使用说明」胶囊，左下角直接常驻一个说明框；底部控制胶囊保留。
+       全屏后按 H 隐藏所有界面，退出全屏自动恢复常驻。 -->
+  <div id="info-wrap" class="ui">
+    <div id="info-panel">
+      <div class="title">使用说明<span class="note">（全屏模式下按 H 隐藏）</span></div>
+      <div class="row"><b>握拳</b><span>圣诞树</span></div>
+      <div class="row"><b>露出掌心</b><span>爆炸</span></div>
+      <div class="row"><b>V 字 / 剪刀手</b><span>星云</span></div>
+      <div class="row"><b>拇指食指交错比心</b><span>爱心</span></div>
+      <div class="row"><b>手掌左右移</b><span>调速</span></div>
+      <div class="row"><b>靠近 / 远离</b><span>缩放</span></div>
+      <div class="keys">
+        非全屏说明框与控制胶囊常驻<br>
+        全屏后按 H 隐藏，退出全屏自动恢复<br>
+        1 / 2 / 3 / 4 切换形态<br>
+        C 手势识别　F 全屏　H 隐藏界面
+      </div>
+      <div id="info-status"></div>
+    </div>
+  </div>
+
+  <!-- 控制胶囊：非全屏时与说明框一起常驻，全屏后 H 隐藏、退出恢复 -->
+  <div id="dock" class="ui">
+    <button class="shape" data-shape="tree">圣诞树</button>
+    <button class="shape" data-shape="burst">爆炸</button>
+    <button class="shape" data-shape="nebula">星云</button>
+    <button class="shape" data-shape="heart">爱心</button>
+    <span class="sep" aria-hidden="true"></span>
+    <button id="btn-fullscreen">全屏</button>
+    <button id="btn-gesture">开启手势</button>
+  </div>
+
+  <!-- 摄像头预览默认隐藏，识别失败兜底提示也走使用说明小窗的 #info-status -->
+  <div id="preview" class="ui" hidden>
+    <video id="video" playsinline muted></video>
+    <canvas id="overlay"></canvas>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
