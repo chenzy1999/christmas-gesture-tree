@@ -100,8 +100,7 @@ export class GestureController {
     if (msg.type === 'ready') {
       this.ready = true;
       clearTimeout(this._initTimer);
-      // 无响应计时必须从「模型就绪」起算：lastResultAt 初值为 0，而 performance.now()
-      // 从页面加载起算，页面跑过 STALE_MS 后再开摄像头会在第一帧被误判为超时降级。
+      // 无响应计时从「模型就绪」起算，避免页面已运行一段时间后开摄像头被首帧误判为超时。
       this.lastResultAt = performance.now();
       return;
     }
@@ -123,7 +122,7 @@ export class GestureController {
 
     const now = performance.now();
     this.lastHandAt = now;
-    // 027：识别过程中不往画面写任何参数文字（确认帧数等只在诊断面板/console 里看）
+    // 识别过程中不往画面写任何参数文字（确认帧数等只在诊断面板/console 里看）
     this.sm.push(info.gesture, now);
 
     // 左右移 → 旋转：One Euro 平滑 + 中心死区

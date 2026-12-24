@@ -21,7 +21,7 @@ uniform vec2 uHeartCenter;
 varying vec3 vColor;
 varying float vAlpha, vKind, vSeed, vGlow;
 
-// 036：段边界抖动由 (段号, aSeed) 哈希决定，逐星逐段不同且完全确定性（不需要逐帧上传状态）。
+// 段边界抖动由 (段号, aSeed) 哈希决定，逐星逐段不同且完全确定性（不需要逐帧上传状态）。
 // jit ∈ [-0.125, 0.125]，边界 B(n) = n*1.25 + jit(n)，
 // 故段长 B(n+1)-B(n) = 1.25 + jit(n+1)-jit(n) ∈ [1.0, 1.5] 秒。
 float starHash(float n, float seed) { return fract(sin(n * 12.9898 + seed * 78.233) * 43758.5453); }
@@ -56,7 +56,7 @@ void main(){
   float drift = uBurst * 0.62 + uNebula * 0.10 * (1.0 - starMask) + uHeart * 0.10;
   pos += vec3(sin(uTime * 0.42 + ph), cos(uTime * 0.35 + ph * 1.3), sin(uTime * 0.31 + ph * 0.7)) * drift;
   // 星云色阶（仙女座）：暗尘埃 → 蓝盘/旋臂 → 暖橙过渡 → 暖白亮核；
-  // 背景星点另走白/蓝白，亮度由 aNebulaTone 一并驱动，不再用树形态的 aGlow 随机染色
+  // 背景星点另走白/蓝白，亮度由 aNebulaTone 一并驱动
   vec3 nebCol = mix(vec3(0.16, 0.20, 0.30), vec3(0.30, 0.58, 1.00), smoothstep(0.06, 0.34, aNebulaTone));
   nebCol = mix(nebCol, vec3(0.62, 0.80, 1.00), smoothstep(0.34, 0.62, aNebulaTone) * 0.55);
   nebCol = mix(nebCol, vec3(1.00, 0.66, 0.44), smoothstep(0.62, 0.80, aNebulaTone));
@@ -64,16 +64,13 @@ void main(){
   vec3 starCol = mix(vec3(0.62, 0.76, 1.00), vec3(0.96, 0.98, 1.00), aNebulaTone);
   nebCol = mix(nebCol, starCol, starMask);
   vColor = mix(aColor, nebCol * (0.38 + 0.72 * aNebulaTone), uNebula);
-  // 爱心沿用圣诞树的暖金橙金色阶（aColor），不做任何形态专属染色：
-  // 参考图那套玫红/粉白闪粉已撤回，颜色与树/爆炸保持一致。
+  // 爱心沿用圣诞树的暖金橙金色阶（aColor），不做形态专属染色。
 
   vec4 mv = modelViewMatrix * vec4(pos, 1.0);
   gl_Position = projectionMatrix * mv;
   float depth = max(-mv.z, 0.1);
-  // 【清晰度统一】四形态共用同一套点尺寸 / 亮度 / alpha 配平，爱心不再有任何专属视觉处理。
-  // 之前的心形专属 heartSize 分级、aHeartShade 亮度场、grainAlpha、focusFade、
-  // uHeart alpha 提升与额外闪烁会让同一批粒子在爱心下呈现完全不同的颗粒感，全部撤掉。
-  // 只保留星云的 tone 尺寸/亮度（星系盘需要中心亮核），爱心与树/爆炸走 aSize + aGlow。
+  // 四形态共用同一套点尺寸 / 亮度 / alpha 配平，爱心与树/爆炸走 aSize + aGlow；
+  // 星云另用 tone 尺寸/亮度（星系盘需要中心亮核）。
   float nebSize = (0.070 + 0.085 * pow(aNebulaTone, 2.0)) * (1.0 + 0.30 * starMask);
   float asz = mix(aSize, nebSize, uNebula);
   // uZoom：group.scale 只缩放坐标，不缩放 gl_PointSize；不跟着缩的话缩小视图时
@@ -85,7 +82,7 @@ void main(){
 
   // 灯带/顶星呼吸；心跳瞬间再叠一层整体提亮；树形态的成片高亮由 aGlow 烘焙
   float tw = 0.88 + 0.12 * sin(uTime * (1.1 + aSeed * 1.7) + ph) + uHeartFlash * hb;
-  // 036：背景恒星「明暗强制交替」，每次明↔暗过渡耗时 1.0~1.5s 随机（比 034 的快闪慢）。
+  // 背景恒星明暗强制交替，每次明↔暗过渡耗时 1.0~1.5s 随机。
   // 段边界 B(n) = n*1.25 + starJit(n, aSeed)，段长严格落在 [1.0, 1.5]；
   // 段状态 mod(n,2) 恒 0/1 交替，段内用 smoothstep 从当前状态过渡到相反状态，
   // 所以每颗星一定亮→暗→亮→暗，绝不会一直亮或一直暗。
@@ -120,7 +117,7 @@ varying vec3 vColor;
 varying float vAlpha, vKind, vSeed, vGlow;
 void main(){
   vec2 uv = gl_PointCoord - 0.5;
-  // 四形态统一用锐利圆点，爱心不再压成斜亮片；也不做 bokeh 柔化（虚化已被否）
+  // 四形态统一用锐利圆点，不做 bokeh 柔化
   float d = length(uv);
   if (d > 0.5) discard;
   float edge = 1.0 - smoothstep(0.42, 0.5, d);
@@ -342,7 +339,7 @@ export class ParticleSystem {
           fw.fade[j] = f * (0.35 + 0.65 * f) * (0.62 + 0.38 * Math.sin(time * (13 + fw.twinkle[j] * 20) + fw.twinkle[j] * 43));
         }
         if (t >= g.burstLife) {
-          g.state = 'idle';   // 下一次发射由所属边的调度器决定，组本身不再自定节奏
+          g.state = 'idle';   // 下一次发射由所属边的调度器决定
           for (let j = g.start; j < g.end; j++) fw.fade[j] = 0;
         }
       }
@@ -367,8 +364,8 @@ export class ParticleSystem {
     const ct = this._tilt.c, st = this._tilt.s, fl = this._tilt.f;
     const ccx = this._nebCenter[0], ccy = this._nebCenter[1];
     const role = this.nebulaRole;
-    // 029：只有树自转，和星云自转一样做在「目标坐标」上，而不是转整个 group。
-    // 爆炸恢复上一版的球面漂浮（shader 侧 uBurst 低频 drift），不做绕 Y 刚体旋转。
+    // 只有树自转，和星云自转一样做在「目标坐标」上，而不是转整个 group。
+    // 爆炸用 shader 侧 uBurst 低频球面漂浮，不做绕 Y 刚体旋转。
     // 跳过顶星段（KIND.STAR）→ 正五角星始终尖朝上、正对屏幕；烟花段本就不走弹簧。
     const treeSpin = this.shape === 'tree' ? this.treeSpin : 0;
     const tcs = Math.cos(treeSpin), tsn = Math.sin(treeSpin);

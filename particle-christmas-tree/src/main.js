@@ -3,8 +3,8 @@ import { SHAPES, COUNT, GESTURE } from './config.js';
 import { XmasScene } from './scene.js';
 import { GestureController } from './gestures.js';
 
-// 035 UI：非全屏时左下说明框 + 底部控制胶囊常驻（不再有「使用说明」胶囊）；
-// 全屏后按 H 隐藏所有界面，退出全屏自动恢复常驻；手势识别时画面上不留任何参数文字。
+// 界面：非全屏时左下说明框 + 底部控制胶囊常驻；全屏后按 H 隐藏所有界面，
+// 退出全屏自动恢复常驻；手势识别时画面上不留任何参数文字。
 const dom = {
   status: document.getElementById('info-status'),
   diag: document.getElementById('diag'),
@@ -42,9 +42,8 @@ function setShape(name) {
   return changed;
 }
 
-// 033：非全屏时所有胶囊恒常驻 —— body.info-show 初始化后不再移除，
-// 031 的 hover / 点击 / I 显隐切换全部取消（不再有 info-pinned / suppress / 180ms 宽限）。
-// 隐藏唯一入口是全屏后按 H：用 body.clean 的 !important 盖过 info-show，一次隐藏全部 UI。
+// 非全屏时说明框与控制胶囊恒常驻：body.info-show 初始化后保持不变。
+// 隐藏入口是全屏后按 H：用 body.clean 的 !important 盖过 info-show，一次隐藏全部 UI。
 let immersiveFallback = false;
 document.body.classList.add('info-show');
 function immersiveActive() { return !!document.fullscreenElement || immersiveFallback; }
@@ -114,10 +113,10 @@ async function toggleFullscreen() {
 document.addEventListener('fullscreenchange', () => {
   if (document.fullscreenElement) {
     immersiveFallback = false;
-    restoreUI();          // 033：进入全屏胶囊仍显示，按 H 才隐藏
+    restoreUI();          // 进入全屏时界面仍显示，按 H 才隐藏
     return;
   }
-  // 033：退出全屏后所有胶囊恢复常驻，清掉全屏期间 H 的隐藏
+  // 退出全屏后所有胶囊恢复常驻，清掉全屏期间 H 的隐藏
   immersiveFallback = false;
   restoreUI();
 });
@@ -180,7 +179,7 @@ window.particleTree = {
     fireworks: scene.particles.fireworkStats(),
     motion: scene.particles.motionScale,         // reduced-motion 下为 0
     gesture: gestures.running ? 'running' : 'off',
-    infoShow: document.body.classList.contains('info-show'),   // 033：非全屏恒 true
+    infoShow: document.body.classList.contains('info-show'),   // 非全屏恒 true
     clean: document.body.classList.contains('clean'),
     immersiveFallback,
     diag: showDiag,

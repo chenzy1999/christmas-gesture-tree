@@ -201,7 +201,6 @@ function buildTree(meta) {
         sy = (Math.sin(v0) * r0 * (1 - f) + Math.sin(v1) * r1 * f) * inner;
       } else {
         // 左右对称的 5 条星芒：左水平 / 左上 / 正上 / 右上 / 右水平。
-        // 旧版只有 0/45/90/135° 四个方向，右侧水平有光线、左侧水平缺一条（用户截图指出）。
         // 向下不设，树尖本身会挡住；5 个方向按命中顺序轮转，左右两侧粒子数严格一致。
         const dir = SPARK_DIRS[spark++ % SPARK_DIRS.length];
         if (dir === Math.PI) sparkMask[i] = 1;
@@ -250,13 +249,13 @@ function buildBurst() {
 
 // ---------- ③ 星云：倾斜椭圆星系盘 ----------
 // 参考图结构：暖白亮核 → 暖橙过渡 → 蓝色盘/两条旋臂 → 旋臂内侧暗尘埃带 → 背景白星点，
-// 外加右下角一个小的伴星系亮团；配色由 particles.js 的 nebCol 控制（已回退到蓝色仙女座版）。
+// 外加右下角一个小的伴星系亮团；配色由 particles.js 的 nebCol 控制（蓝色仙女座色阶）。
 // 全部在「圆盘本地坐标 (dx,dy)」生成，再按 R(tilt)·(dx, flatten*dy) 投影成倾斜椭圆，
 // 启动时一次性算完，运行时不旋转 —— 从树/爆炸/爱心切过来就是弹簧直接聚集成盘。
-// 背景星点改为按屏幕世界坐标做矩形均匀分布，「铺满整个屏幕」而不是挤在半径 20 的椭圆里；
-// spanX/spanY 留了余量，zoom 0.72~1.45 与常见宽高比下四角都有星点。
-// 032：盘不再在固定半径硬截断成清晰椭圆 —— 主体盘 + 26% 指数长尾外晕（rr 到约 22）、
-// 多频角度起伏、径向 tone 淡出，外缘逐渐消散；背景可见星点从 1440 增到约 4800。
+// 背景星点按屏幕世界坐标做矩形均匀分布，铺满整个屏幕；spanX/spanY 留了余量，
+// zoom 0.72~1.45 与常见宽高比下四角都有星点，可见星点约 4800 颗。
+// 盘边缘不做固定半径硬截断：主体盘 + 指数长尾外晕（rr 到约 22）、多频角度起伏、
+// 径向 tone 淡出，密度连续衰减、外缘逐渐消散。
 // role: 0 核球 / 1 蓝盘旋臂（含外晕）/ 2 暗尘埃 / 3 背景星点（含伴星系）
 // tone: 0 暗尘 → 0.3~0.6 蓝盘 → 0.8~1.0 暖白核 / 白星，同时驱动色阶与亮度
 // edge: 1 表示长尾外晕，只用于从 computeBounds 中排除（不上传 shader）
@@ -265,14 +264,14 @@ function buildNebula() {
   const out = new Float32Array(COUNT * 3);
   const role = new Float32Array(COUNT);
   const tone = new Float32Array(COUNT);
-  const edge = new Uint8Array(COUNT);   // 032：长尾外晕不参与缩放包围盒，否则主体会被外缘拉小
+  const edge = new Uint8Array(COUNT);   // 长尾外晕不参与缩放包围盒，否则主体会被外缘拉小
   const CT = Math.cos(NEBULA.tilt), ST = Math.sin(NEBULA.tilt);
   const F = NEBULA.flatten;
   const CY = 7.0;
 
   for (let i = 0; i < COUNT; i++) {
     const q = i / COUNT;
-    // 032：背景星点扩到 q>=0.74。末 6% 是烟花段（星云下 vis=0），
+    // 背景星点占 q>=0.74。末 6% 是烟花段（星云下 vis=0），
     // 所以真正可见的是 0.74~0.94 这 20% ≈ 4800 颗，原来只有 0.88~0.94 ≈ 1440 颗。
     const r = q < 0.13 ? 0 : q < 0.68 ? 1 : q < 0.74 ? 2 : 3;
     role[i] = r;
@@ -288,8 +287,7 @@ function buildNebula() {
       pz = gauss(rng) * 0.55;
       t = 0.60 + 0.30 * (1 - Math.pow(rr / 4.20, 0.70)) + 0.04 * rng();
     } else if (r === 1 || r === 2) {
-      // 032 边缘柔化：原来 rr = 2.2 + pow(rng,0.9)*12.5 在 14.7 处硬截断，
-      // 投影后就是一圈边界清晰的椭圆。改成「主体盘 + 长尾外晕 + 角度起伏 + 亮度淡出」：
+      // 边缘柔化由「主体盘 + 长尾外晕 + 角度起伏 + 亮度淡出」共同实现，避免硬截断椭圆：
       const dust = r === 2;
       const halo = !dust && rng() < 0.20;   // 约 1/5 盘粒子做指数长尾外晕
       edge[i] = halo ? 1 : 0;
@@ -321,7 +319,7 @@ function buildNebula() {
       const fade = Math.exp(-Math.pow(Math.max(0, rr - 7.0) / 7.5, 1.7));
       t = base * (0.22 + 0.78 * fade);
     } else {
-      // 背景星点：静止的深空星场，矩形均匀铺满可见屏幕（不再挤在星系周围的椭圆里）。
+      // 背景星点：静止的深空星场，矩形均匀铺满可见屏幕。
       // 其中一小撮聚成右下角的伴星系小椭圆，保留原构图的一点层次。
       if (rng() < 0.10) {
         const a = rng() * TAU, rr = Math.sqrt(rng());
@@ -347,10 +345,9 @@ function buildNebula() {
 // 不能用「参数方程轮廓 × u 径向内缩」（凹口内缩射线会折叠成 V 形焦散亮弧），
 // 也不能按 t 均匀采样（hx=16sin³t 在 t≈0/π 导数趋零会堆出中缝）。
 // 每个 XY 点只取一个 z（厚度随 bulge 变）→ 投影密度处处均匀，无中心暗洞、无厚度等值线，
-// 体积感来自前后厚度而非粒子数 —— 这是已认可的「饱满 + 均匀」构建形式，本轮不动。
-// 视觉配平也彻底交回公共链路：不再有 aHeartGrain 颗粒分级、aHeartShade 专属亮度场，
-// 爱心与树/爆炸/星云共用 aColor / aSize / aGlow / FRAG 圆点，清晰度自然一致。
-// 本轮只改宽高比：左右更宽、上下更短（宽/高 0.88 → 1.20），饱满度与颜色不变。
+// 体积感来自前后厚度而非粒子数，得到饱满且均匀的心形。
+// 视觉配平统一走公共链路：爱心与树/爆炸/星云共用 aColor / aSize / aGlow / FRAG 圆点，
+// 清晰度自然一致；宽高比 1.20，左右更宽、上下更短。
 function buildHeart() {
   const rng = makeRng(404);
   const out = new Float32Array(COUNT * 3);

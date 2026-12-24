@@ -54,7 +54,7 @@ export class XmasScene {
     this.rotation = 0;
     this.rotationInput = 0;   // 目标 swing（手掌左右偏移）
     this.swing = 0;           // 阻尼后的 swing，驱动四形态速率倍率
-    this.rates = { spin: 1, nebula: 1, heart: 1 };   // 029：居中一律 1 倍 / 1Hz
+    this.rates = { spin: 1, nebula: 1, heart: 1 };   // 居中一律 1 倍 / 1Hz
     this.zoom = Math.min(1, this._zoomLimit());
     this.targetZoom = this.zoom;
     // 开局就把主体中心对齐视线中心，避免第一帧出现平移
@@ -130,12 +130,10 @@ export class XmasScene {
     this._last = now;
     this._elapsed += dt;
 
-    // 【图层永不旋转】旧版进入平面形态时用 0.5s 阻尼把累积 rotation 拉回 0，
-    // 而 group.rotation.y 直接跟随 rotation → 切星云时整个 Points 图层绕 Y 转回来，
-    // 用户看到的就是「整个图层的旋转」，不是粒子重组。现在把自转下放到 CPU 弹簧目标坐标：
-    // group.rotation.y 恒 0，rotation 不再归零、也不作用于 group，只作为树形态目标的旋转量。
+    // 【图层永不旋转】自转统一在 CPU 弹簧目标坐标上做：group.rotation.y 恒 0，
+    // rotation 只作为树形态目标的旋转量，不作用于 group。
     // 切任意形态时 target 直接换成另一组预计算坐标，弹簧把粒子逐个拉过去 = 渐变重组。
-    // 【029 左右位置 → 单向速率倍率】手掌偏移经 0.18s 阻尼得 swing[-1,1]，不再控制方向：
+    // 【左右位置 → 单向速率倍率】手掌偏移经 0.18s 阻尼得 swing[-1,1]，只调快慢、不控方向：
     // 居中 1 倍、最右 1.5 倍（爱心 2 倍）、最左 0.8 倍。爆炸不参与，保持球面漂浮。
     this.swing += (this.rotationInput - this.swing) * (1 - Math.exp(-dt / SWING.smooth));
     const s = this.swing;

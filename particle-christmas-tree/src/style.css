@@ -36,14 +36,13 @@ body.clean .ui, body.clean .ui * {
 }
 #diag[hidden] { display: none; }
 
-/* 035：左下角不再有「使用说明」胶囊，#info-wrap 里直接常驻一个说明框；
-   由 body.info-show 驱动，唯一隐藏入口是全屏后按 H 的 body.clean，退出全屏由 JS 清掉 */
+/* 左下常驻说明框：由 body.info-show 驱动，隐藏入口是全屏后按 H 的 body.clean，退出全屏由 JS 清掉 */
 #info-wrap {
   left: 20px; bottom: 20px;
   outline: none;
 }
 #info-panel {
-  position: static;   /* 035：不再是胶囊上方的浮层，直接是 wrap 的内容 */
+  position: static;   /* 直接作为 wrap 的内容 */
   width: 268px; padding: 12px 14px;
   background: var(--panel);
   border: 1px solid var(--line);
@@ -54,12 +53,12 @@ body.clean .ui, body.clean .ui * {
   transform: translateY(4px);
   transition: opacity .18s ease, visibility .18s ease, transform .18s ease;
 }
-/* 035：说明框与控制胶囊都由 body.info-show 驱动，非全屏恒展开 */
+/* 说明框与控制胶囊都由 body.info-show 驱动，非全屏恒展开 */
 body.info-show #info-panel {
   opacity: 1; visibility: visible; transform: none; pointer-events: auto;
 }
 #info-panel .title { color: var(--gold); letter-spacing: .1em; margin-bottom: 8px; }
-/* 038：标题旁的括号注明，弱化字号与颜色，不抢「使用说明」主标题 */
+/* 标题旁的括号注明，弱化字号与颜色，不抢主标题 */
 #info-panel .title .note {
   margin-left: 4px;
   color: rgba(255, 220, 170, .48); font-size: 10px; letter-spacing: 0;
