@@ -44,7 +44,7 @@ npm run preview      # 预览 dist/，同样在 127.0.0.1:5174
 | `C` / 胶囊「开启手势」「关闭手势」 | 开关摄像头手势，按钮文案随状态同步 |
 | `H` | 仅全屏 / 沉浸视图下有效：隐藏 / 恢复说明框、控制胶囊、诊断、预览 |
 | 退出全屏 | 自动清掉 `body.clean`，说明框与控制胶囊恢复常驻显示 |
-| `D` / `?debug=1` | 手势判据诊断面板，仅在手势未开启时可用；真机调阈值用 console `window.particleTree.setDiag(true)` 强制打开 |
+| `D` / `?debug=1` | 手势判据诊断面板，仅在手势未开启时可用；真机调阈值可在未开启手势时用 console `window.particleTree.setDiag(true)` 强制打开 |
 
 ---
 
@@ -53,7 +53,7 @@ npm run preview      # 预览 dist/，同样在 127.0.0.1:5174
 - 左下角常驻**使用说明框**，标题旁注明「（全屏模式下按 H 隐藏）」；底部**控制胶囊**含四形态按钮、全屏、开关手势。两者在 `body.info-show` 下常驻显示。
 - 全屏 / 沉浸视图下按 `H` 走 `toggleHideUI()` 切 `body.clean`，其 `.ui, .ui *` 的 `!important` 规则一次隐藏说明框、控制胶囊、诊断与预览；再按 `H` 恢复。`fullscreenchange` 退出时会 `restoreUI()` 自动恢复常驻。
 - 说明框内容：四手势映射、旋转缩放、`1 / 2 / 3 / 4` 切换形态、`C 手势识别 / F 全屏 / H 隐藏界面`，以及非全屏常驻、全屏隐藏、退出恢复的规则。
-- 手势识别运行时画面纯净：`setStatus()` 不写任何文字，`onRunningChange(true)` 强制收起诊断面板并清空状态行，`D` 键无效；非运行态的一次性提示 3.5s 后自动清空。
+- 手势识别运行时画面纯净：`setStatus()` 不写任何文字，`onRunningChange(true)` 强制收起诊断面板并清空状态行，`D` 键与 console 强制调试入口都不再能把它拉回来；非运行态的一次性提示 3.5s 后自动清空。
 - 窄屏（≤640px）控制胶囊移到顶部居中两行，避免压住左下说明框。
 
 ---
@@ -177,7 +177,7 @@ g     = 0.26 + 1.42*pow(0.68*band + 0.32*patch, 1.65)
 
 `window.particleTree.getInfo()` 返回形态、权重、drawCalls、Bloom、FPS、缩放、旋转、手势状态、`fullscreen` / `infoShow` / `clean` / `immersiveFallback` / `diag`，以及 `swing / rates{spin,nebula,heart} / heartPhase / spin / fireworks` 和 `camera`（`secure` / `ready` / `videoReady` / 帧宽高 / 是否触屏），真机排查摄像头问题时可在 console 直接读。
 
-真机排障在地址后加 `?diag=1`：屏幕顶部常显链路诊断（安全上下文、摄像头帧、识别路径与 delegate、采集 / 发送 / 回传 / 检测到手的计数、最近错误、实时手势判据），沉浸视图下也不隐藏；`getInfo().diagStats` 返回同样数据。
+真机排障在地址后加 `?diag=1`：**未开启手势时**屏幕顶部显示链路诊断（安全上下文、摄像头帧、识别路径与 delegate、采集 / 发送 / 回传 / 检测到手的计数、最近错误）与实时手势判据；**开启手势后自动隐藏**，画面保持纯净。`getInfo().diagStats` 随时返回同样数据；console 的 `setDiag(true)` 只在未开启手势时生效。
 
 `setDiag(on)` 强制诊断，`setClean(on)` 在全屏 / 沉浸态下切 `body.clean`，`setSwing(v)` 直接注入 `swing[-1,1]` 便于量化速率；`setShape() / setZoom() / setRotation() / startGesture() / stopGesture() / injectLandmarks(lms, aspect)` 可直接调用，配合 `regression.js` 导出的 `hand(kind)` 做真机阈值调试（合成手型传 `aspect = 1`，真实 landmarks 省略则用视频长宽比）。
 

@@ -63,16 +63,16 @@ function toggleUI() {
   }
 }
 
-// 诊断面板：默认隐藏，开启手势识别后一律隐藏；?diag=1 强制常显，用于真机排障
+// 诊断面板：默认隐藏；?diag=1 只在未开启手势时显示链路状态，开启手势后一律隐藏，保持画面纯净
 const params = (() => { try { return new URLSearchParams(location.search); } catch { return new URLSearchParams(); } })();
 let diagForced = params.get('diag') === '1';
 let showDiag = diagForced || params.get('debug') === '1';
 if (diagForced) document.body.classList.add('diag-on');
 let lastJudgement = '（等待识别帧）';
 function setDiag(on) {
-  showDiag = on;
-  dom.diag.hidden = !on;
-  if (!on) dom.diag.textContent = '';
+  showDiag = !!on && !gestures?.running;
+  dom.diag.hidden = !showDiag;
+  if (!showDiag) dom.diag.textContent = '';
 }
 /** 链路每一步的计数：即使 Worker 没有回传，也能看出卡在摄像头 / 采集 / 发送 / 识别哪一段 */
 function linkDiag() {
@@ -86,11 +86,14 @@ function linkDiag() {
     `lastGesture ${s.lastGesture || '-'}  lastErr ${s.lastError || '-'}`,
   ].join('\n');
 }
-function paintDiag() { if (showDiag) dom.diag.textContent = `${linkDiag()}\n${lastJudgement}`; }
+function paintDiag() {
+  if (!showDiag || gestures?.running) return;
+  dom.diag.textContent = `${linkDiag()}\n${lastJudgement}`;
+}
 setDiag(showDiag);
 setInterval(paintDiag, 400);
 function onDiagnostics(i) {
-  if (!showDiag || (gestures && gestures.running && !diagForced)) return;
+  if (!showDiag || (gestures && gestures.running)) return;
   lastJudgement = [
     `gesture ${i.gesture.padEnd(6)}  confirm ${gestures.sm.frames}/${GESTURE.confirmFrames}`,
     `tipPalm ${i.tipPalm.map((v) => v.toFixed(2)).join(' ')}   ext ${i.extended}  avg ${i.avgTip.toFixed(2)}`,
@@ -110,10 +113,12 @@ gestures = new GestureController({
     dom.btnGesture.textContent = on ? '关闭手势' : '开启手势';
     dom.btnGesture.classList.toggle('on', on);
     if (on) {
-      // 手势识别时画面纯净：诊断参数、状态文字全清；?diag=1 排障模式例外
-      if (!diagForced) setDiag(false);
+      // 手势识别时画面纯净：诊断参数、状态文字全清，?diag=1 也不例外
+      setDiag(false);
       clearTimeout(statusTimer);
       dom.status.textContent = '';
+    } else if (diagForced) {
+      setDiag(true);   // 关闭手势后，排障地址恢复链路状态显示
     }
   },
   onDiagnostics,
@@ -178,7 +183,7 @@ window.addEventListener('keydown', (e) => {
   if (k >= '1' && k <= '4') { gestures.sm.reset(); setShape(SHAPES[Number(k) - 1]); return; }
   if (k === 'h') { toggleHideUI(); return; }
   if (k === 'c') { toggleGesture(); return; }
-  if (k === 'd') { if (gestures.running && !diagForced) return; setDiag(!showDiag); return; }
+  if (k === 'd') { if (gestures.running) return; setDiag(!showDiag); return; }
   if (k === 'f') { toggleFullscreen(); return; }
 });
 

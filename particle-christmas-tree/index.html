@@ -10,8 +10,8 @@
 <body>
   <canvas id="scene"></canvas>
 
-  <!-- 手势判据实时诊断：默认隐藏；开启手势识别后一律不显示，保持画面纯净。
-       真机排障用 ?diag=1 强制常显，console 也可 window.particleTree.setDiag(true)。 -->
+  <!-- 手势链路诊断：默认隐藏；?diag=1 只在未开启手势时显示，开启手势后一律不显示，保持画面纯净。
+       console 可用 window.particleTree.setDiag(true) 强制打开。 -->
   <pre id="diag" class="ui" hidden></pre>
 
   <!-- 左下角常驻说明框 + 底部控制胶囊；全屏后按 H 隐藏所有界面，退出全屏自动恢复常驻。 -->
