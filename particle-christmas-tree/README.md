@@ -6,6 +6,8 @@
 
 ## 1. 直接运行
 
+**线上地址**：https://chenzy1999.github.io/ （GitHub Pages，HTTPS，手机可直接打开并使用摄像头）。
+
 ```bash
 cd particle-christmas-tree
 npm ci
