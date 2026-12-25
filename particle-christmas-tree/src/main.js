@@ -14,6 +14,7 @@ const dom = {
   buttons: [...document.querySelectorAll('.shape')],
   btnFullscreen: document.getElementById('btn-fullscreen'),
   btnGesture: document.getElementById('btn-gesture'),
+  btnUi: document.getElementById('btn-ui'),
 };
 
 let scene;
@@ -52,19 +53,45 @@ function toggleHideUI() {
   document.body.classList.toggle('clean');
 }
 function restoreUI() { document.body.classList.remove('clean'); }
+// 触屏设备没有 H 键：右下角小圆点也能隐藏 / 恢复界面，且恢复时清掉沉浸降级标记
+function toggleUI() {
+  if (document.body.classList.contains('clean')) {
+    immersiveFallback = false;
+    restoreUI();
+  } else {
+    document.body.classList.add('clean');
+  }
+}
 
-// 诊断面板：默认隐藏，开启手势识别后一律隐藏；真机调阈值可在 console 强制打开
-let showDiag = (() => { try { return new URLSearchParams(location.search).get('debug') === '1'; } catch { return false; } })();
-let diagForced = false;
+// 诊断面板：默认隐藏，开启手势识别后一律隐藏；?diag=1 强制常显，用于真机排障
+const params = (() => { try { return new URLSearchParams(location.search); } catch { return new URLSearchParams(); } })();
+let diagForced = params.get('diag') === '1';
+let showDiag = diagForced || params.get('debug') === '1';
+if (diagForced) document.body.classList.add('diag-on');
+let lastJudgement = '（等待识别帧）';
 function setDiag(on) {
   showDiag = on;
   dom.diag.hidden = !on;
   if (!on) dom.diag.textContent = '';
 }
+/** 链路每一步的计数：即使 Worker 没有回传，也能看出卡在摄像头 / 采集 / 发送 / 识别哪一段 */
+function linkDiag() {
+  const s = gestures?.stats || {};
+  const v = dom.video;
+  return [
+    `LINK secure ${window.isSecureContext ? 1 : 0}  ios ${gestures?.isIOS ? 1 : 0}  coarse ${window.matchMedia('(pointer: coarse)').matches ? 1 : 0}`,
+    `cam ${v.readyState} ${v.videoWidth}x${v.videoHeight} paused ${v.paused ? 1 : 0}  gesture ${gestures?.running ? 'on' : 'off'}`,
+    `path ${s.path || '-'}  ready ${gestures?.ready ? 1 : 0}  delegate ${s.delegate || '-'}`,
+    `grab ${s.grab ?? 0}  sent ${s.sent ?? 0}  results ${s.results ?? 0}  hands ${s.hands ?? 0}  err ${s.errors ?? 0}`,
+    `lastGesture ${s.lastGesture || '-'}  lastErr ${s.lastError || '-'}`,
+  ].join('\n');
+}
+function paintDiag() { if (showDiag) dom.diag.textContent = `${linkDiag()}\n${lastJudgement}`; }
 setDiag(showDiag);
+setInterval(paintDiag, 400);
 function onDiagnostics(i) {
   if (!showDiag || (gestures && gestures.running && !diagForced)) return;
-  dom.diag.textContent = [
+  lastJudgement = [
     `gesture ${i.gesture.padEnd(6)}  confirm ${gestures.sm.frames}/${GESTURE.confirmFrames}`,
     `tipPalm ${i.tipPalm.map((v) => v.toFixed(2)).join(' ')}   ext ${i.extended}  avg ${i.avgTip.toFixed(2)}`,
     `pinch ${i.pinchDist.toFixed(2)}  front ${i.front.toFixed(3)}  vSpread ${i.vSpread.toFixed(2)}`,
@@ -72,6 +99,7 @@ function onDiagnostics(i) {
     `      close ${i.pinchClose ? 'Y' : 'N'} ahead ${i.frontAhead ? 'Y' : 'N'}(>${i.frontMin.toFixed(2)}) lead ${i.indexLead ? 'Y' : 'N'} fold ${i.othersFolded}/3`,
     `W ${i.palmWidth.toFixed(3)}  palmX ${i.palmX.toFixed(2)}  zoom ${i.zoom.toFixed(2)}`,
   ].join('\n');
+  paintDiag();
 }
 
 gestures = new GestureController({
@@ -82,9 +110,8 @@ gestures = new GestureController({
     dom.btnGesture.textContent = on ? '关闭手势' : '开启手势';
     dom.btnGesture.classList.toggle('on', on);
     if (on) {
-      // 手势识别时画面纯净：诊断参数、状态文字全清
-      setDiag(false);
-      diagForced = false;
+      // 手势识别时画面纯净：诊断参数、状态文字全清；?diag=1 排障模式例外
+      if (!diagForced) setDiag(false);
       clearTimeout(statusTimer);
       dom.status.textContent = '';
     }
@@ -127,7 +154,23 @@ dom.buttons.forEach((b) => b.addEventListener('click', () => {
 }));
 dom.btnFullscreen.addEventListener('click', toggleFullscreen);
 dom.btnGesture.addEventListener('click', toggleGesture);
+dom.btnUi?.addEventListener('click', toggleUI);
 setShape('tree');
+
+// 页面稳定后在后台把手势模型备好（不申请摄像头），点「开启手势」即可秒开。
+// 省流量模式或 2G 网络下不主动下载这 22MB，等真正点按钮时再加载。
+function preloadGestureModel() {
+  const conn = navigator.connection;
+  if (conn?.saveData || /2g$/.test(conn?.effectiveType || '')) return;
+  gestures.preload();
+}
+// 渲染循环一直在跑，空闲回调可能排不上，给 3 秒超时兜底
+const idle = (fn) => (window.requestIdleCallback
+  ? window.requestIdleCallback(fn, { timeout: 3000 })
+  : setTimeout(fn, 1));
+const schedulePreload = () => setTimeout(() => idle(preloadGestureModel), 2500);
+if (document.readyState === 'complete') schedulePreload();
+else window.addEventListener('load', schedulePreload, { once: true });
 
 window.addEventListener('keydown', (e) => {
   if (e.target instanceof HTMLInputElement) return;
@@ -179,10 +222,20 @@ window.particleTree = {
     fireworks: scene.particles.fireworkStats(),
     motion: scene.particles.motionScale,         // reduced-motion 下为 0
     gesture: gestures.running ? 'running' : 'off',
+    // 真机排查用：HTTPS / 模型就绪 / 摄像头帧尺寸，只在 console 里读，不显示在画面上
+    camera: {
+      secure: window.isSecureContext,
+      ready: !!gestures.ready,
+      videoReady: dom.video.readyState,
+      width: dom.video.videoWidth,
+      height: dom.video.videoHeight,
+      touch: window.matchMedia('(pointer: coarse)').matches,
+    },
     infoShow: document.body.classList.contains('info-show'),   // 非全屏恒 true
     clean: document.body.classList.contains('clean'),
     immersiveFallback,
     diag: showDiag,
+    diagStats: { ...gestures.stats },
   }),
 };
 

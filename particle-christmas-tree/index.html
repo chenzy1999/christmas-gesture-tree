@@ -11,7 +11,7 @@
   <canvas id="scene"></canvas>
 
   <!-- 手势判据实时诊断：默认隐藏；开启手势识别后一律不显示，保持画面纯净。
-       真机调阈值可在 console 用 window.particleTree.setDiag(true) 强制打开。 -->
+       真机排障用 ?diag=1 强制常显，console 也可 window.particleTree.setDiag(true)。 -->
   <pre id="diag" class="ui" hidden></pre>
 
   <!-- 左下角常驻说明框 + 底部控制胶囊；全屏后按 H 隐藏所有界面，退出全屏自动恢复常驻。 -->
@@ -28,7 +28,7 @@
         非全屏说明框与控制胶囊常驻<br>
         全屏后按 H 隐藏，退出全屏自动恢复<br>
         1 / 2 / 3 / 4 切换形态<br>
-        C 手势识别　F 全屏　H 隐藏界面
+        C 手势识别　F 全屏　H 隐藏界面<span class="mobile-only"><br>点右下 ⓘ 隐藏 / 恢复界面</span>
       </div>
       <div id="info-status"></div>
     </div>
@@ -45,9 +45,12 @@
     <button id="btn-gesture">开启手势</button>
   </div>
 
+  <!-- 触屏设备没有 H 键：右下角常驻一个小圆点，用来隐藏 / 恢复全部界面 -->
+  <button id="btn-ui" class="ui" aria-label="隐藏或恢复界面">ⓘ</button>
+
   <!-- 摄像头预览默认隐藏，识别失败兜底提示也走使用说明小窗的 #info-status -->
   <div id="preview" class="ui" hidden>
-    <video id="video" playsinline muted></video>
+    <video id="video" autoplay playsinline webkit-playsinline muted></video>
     <canvas id="overlay"></canvas>
   </div>
 

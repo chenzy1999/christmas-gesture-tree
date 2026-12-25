@@ -37,11 +37,15 @@ export const BLOOM = Object.freeze({ threshold: 0.68, strength: 0.72, radius: 0.
 // ③ 曝光保持 1.0，不靠它救过曝
 export const EXPOSURE = 1.0;
 
-export const QUALITY = Object.freeze({ dprCap: 2.0 });
+// 触屏设备降低渲染像素比上限：iPhone 的 3× DPR 叠加 24000 粒子 + Bloom 会明显掉帧
+export const QUALITY = Object.freeze({ dprCap: 2.0, mobileDprCap: 1.5 });
 
 export const GESTURE = Object.freeze({
-  confirmFrames: 3,          // 同手势连续 3 帧才触发（原 6 帧在低推理帧率下明显拖慢响应）
-  cooldownMs: 450,           // 触发后 450ms 冷却（原 1.1s 是「极大延迟」的主因）
+  confirmFrames: 2,          // 同手势连续 2 帧触发：手机推理帧率低，3 帧要等太久
+  cooldownMs: 380,           // 触发后 380ms 冷却，只防同一手势反复重触发
+  missTolerance: 2,          // 确认途中允许夹 1~2 帧「未识别」，真机单帧抖动不清零
+  fistTip: 1.00,             // 握拳平均指尖距 / 掌宽上限（握得稍松也算）
+  openTip: 0.98,             // 张掌平均指尖距 / 掌宽下限（半张的手也算）
   // 伸指判据：全部以「掌宽」为尺度，不依赖绝对像素/归一化比值，适配真实 landmarks
   extendTip: 1.05,           // 指尖到掌心 / 掌宽 > 此值算伸展
   foldTip: 0.90,             // < 此值算收拢（两者之间留灰区，避免临界抖动）

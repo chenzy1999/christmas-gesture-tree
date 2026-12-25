@@ -6,14 +6,14 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { BLOOM, EXPOSURE, QUALITY, VIEW, SWING } from './config.js';
 import { ParticleSystem } from './particles.js';
 
-/** 029 单向倍率：swing=0 → 1 倍；右半线性到 max，左半线性到 min，方向永不反转 */
 const rateOf = (s, min, max) => 1 + (s >= 0 ? max - 1 : 1 - min) * s;
+const DPR_CAP = window.matchMedia('(pointer: coarse)').matches ? QUALITY.mobileDprCap : QUALITY.dprCap;
 
 export class XmasScene {
   constructor(canvas) {
     this.canvas = canvas;
     this.reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    this.renderScale = Math.min(window.devicePixelRatio || 1, QUALITY.dprCap);
+    this.renderScale = Math.min(window.devicePixelRatio || 1, DPR_CAP);
 
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(this.renderScale);
@@ -90,7 +90,7 @@ export class XmasScene {
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this._fitCamera();
-    this.renderScale = Math.min(window.devicePixelRatio || 1, QUALITY.dprCap);
+    this.renderScale = Math.min(window.devicePixelRatio || 1, DPR_CAP);
     this.renderer.setPixelRatio(this.renderScale);
     this.renderer.setSize(w, h, false);
     this.composer?.setPixelRatio(this.renderScale);

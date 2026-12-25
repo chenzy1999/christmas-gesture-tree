@@ -13,6 +13,7 @@ body {
   font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   overflow: hidden;
   -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
 }
 #scene { display: block; width: 100vw; height: 100vh; height: 100dvh; }
 
@@ -35,6 +36,20 @@ body.clean .ui, body.clean .ui * {
   pointer-events: none;
 }
 #diag[hidden] { display: none; }
+/* ?diag=1 真机排障：诊断浮层在手势运行态与沉浸视图下仍保持可见、可读 */
+body.diag-on.clean #diag { opacity: 1 !important; visibility: visible !important; }
+body.diag-on #diag {
+  z-index: 9; max-width: calc(100vw - 28px);
+  white-space: pre-wrap; word-break: break-all;
+  font-size: 11px; line-height: 1.5;
+  background: rgba(6, 4, 2, .88);
+}
+@media (max-width: 640px) {
+  body.diag-on #diag {
+    top: calc(env(safe-area-inset-top) + 128px); left: 14px;
+    font-size: 10px; padding: 8px;
+  }
+}
 
 /* 左下常驻说明框：由 body.info-show 驱动，隐藏入口是全屏后按 H 的 body.clean，退出全屏由 JS 清掉 */
 #info-wrap {
@@ -122,15 +137,34 @@ body.info-show #dock { opacity: 1; visibility: visible; pointer-events: auto; }
   object-fit: cover; transform: scaleX(-1);
 }
 
+/* 触屏设备没有 H 键：右下角小圆点隐藏 / 恢复界面，隐藏态下仍保持可见 */
+#btn-ui {
+  display: none; z-index: 5;
+  right: 14px; bottom: calc(14px + env(safe-area-inset-bottom));
+  width: 44px; height: 44px; padding: 0;
+  appearance: none; cursor: pointer; touch-action: manipulation;
+  border: 1px solid var(--line); border-radius: 50%;
+  background: var(--panel); color: rgba(255, 196, 92, .72);
+  font: 18px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+body.clean #btn-ui {
+  opacity: 1 !important; visibility: visible !important; pointer-events: auto !important;
+}
+.mobile-only { display: none; }
+
 @media (max-width: 640px) {
-  #info-wrap { left: 14px; bottom: 14px; }
+  #btn-ui { display: block; }
+  .mobile-only { display: inline; }
+  #info-wrap { left: 14px; bottom: calc(14px + env(safe-area-inset-bottom)); }
   #info-panel { width: min(268px, calc(100vw - 28px)); }
+  /* 移动端去掉毛玻璃：iPhone 上多层 backdrop-filter 会拖慢渲染 */
+  #info-panel, #dock, #btn-ui { backdrop-filter: none; background: rgba(14, 10, 5, .88); }
   #dock {
-    /* 窄屏放顶部居中，避免两行胶囊压住左下的说明框 */
-    top: 14px; bottom: auto;
+    /* 窄屏放顶部居中，避开刘海与状态栏，且不压住左下的说明框 */
+    top: calc(14px + env(safe-area-inset-top)); bottom: auto;
     border-radius: 14px; flex-wrap: wrap; justify-content: center;
-    max-width: calc(100vw - 28px);
+    width: calc(100vw - 28px); max-width: calc(100vw - 28px);
   }
-  #dock button { padding: 5px 9px; }
-  #preview { width: 104px; height: 78px; right: 12px; top: 36px; }
+  #dock button { padding: 10px 12px; min-height: 44px; min-width: 44px; touch-action: manipulation; }
+  #preview { width: 104px; height: 78px; right: 12px; top: calc(env(safe-area-inset-top) + 140px); }
 }

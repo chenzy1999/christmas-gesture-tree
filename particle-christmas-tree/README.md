@@ -56,7 +56,23 @@ npm run preview      # 预览 dist/，同样在 127.0.0.1:5174
 
 ---
 
-## 4. 粒子系统（`src/particles.js` + `src/shapes.js`）
+## 4. 移动端（iOS Safari）
+
+手机直接打开 **HTTPS 线上地址**即可（摄像头属于安全上下文 API，`http://` 局域网地址不可用）。点底部胶囊「开启手势」并在弹窗中允许摄像头，前置摄像头预览出现在右上角，把手放进画面即可用四手势切换形态。
+
+- **播放与权限**：`<video>` 带 `autoplay / playsinline / webkit-playsinline / muted`；`getUserMedia` 是点击回调后的第一个异步调用，离线资源预检在页面加载时异步完成并缓存结果，不占用用户激活链；`srcObject` 赋值后立即 `play()`。
+- **约束降级**：iOS 上依次尝试 `facingMode: 'user'` + `width/height max 1280×720` → 仅 `facingMode` → `video: true`；权限 / 设备类错误不重试，避免二次弹窗被拒。切后台会暂停视频流，回前台自动重新 `play()` 并重置无响应计时。
+- **识别链路**：iOS Safari 在主线程以 CPU delegate 加载 MediaPipe，直接把 `<video>` 交给 `detectForVideo`，不依赖 Worker 里的 OffscreenCanvas / WebGL2 / ImageBitmap；其他平台识别跑在 module Worker 中（GPU→CPU 降级），不阻塞渲染线程。桌面 `createImageBitmap(video)` 不可用时降级为 canvas 读像素送 Worker 的 `ImageData` 通道。两条路径都回传真实帧宽高比，竖屏摄像头流下 x/y 尺度校正同样准确。
+- **模型预加载**：页面加载约 2.5 秒后在空闲回调里把 wasm 与模型备好（不申请摄像头，省流量模式 / 2G 不预载），点「开启手势」即可秒开；关闭手势只释放摄像头，模型留在内存。模型初始化 30s、无响应 10s，首帧另给 3 倍预热时间。
+- **真机灵敏度**：检测 / 存在 / 跟踪置信度均 0.4，同手势连续 2 帧触发、380ms 冷却、允许夹 2 帧未识别；握拳与张掌按平均指尖距放宽，握拳另要求手腕在中指根下方。
+- **节奏与画质**：推理帧间隔上限 66ms；触屏设备渲染像素比上限 1.5，面板去掉毛玻璃。
+- **触控界面**：胶囊按钮最小 44×44，布局避开刘海与底部安全区（`env(safe-area-inset-*`）；右下角 ⓘ 小圆点用于隐藏 / 恢复全部界面，隐藏态下自身仍可见，再点一次恢复常驻。
+
+> 手机没有键盘，四形态、全屏、开启手势、隐藏界面都有对应按钮；`1/2/3/4`、`C`、`F`、`H` 快捷键与桌面端一致。
+
+---
+
+## 5. 粒子系统（`src/particles.js` + `src/shapes.js`）
 
 **一次 draw call**：`COUNT = 24000`，单个 `THREE.Points`，`position` 用 `DynamicDrawUsage` 每帧上传；静态 attribute 为 `aColor / aSize / aSeed / aKind / aGlow / aNebulaRole / aNebulaTone`，四形态共用一套尺寸与亮度配平，无形态专属的颗粒/亮度 attribute；唯一逐帧上传的额外 attribute 是烟花淡出 `aFireworkFade`。
 
@@ -96,11 +112,11 @@ g     = 0.26 + 1.42*pow(0.68*band + 0.32*patch, 1.65)
 
 ---
 
-## 5. 手势（`src/gesture-state.js` / `gestures.js` / `one-euro.js` / `public/hand-worker.js`）
+## 6. 手势（`src/gesture-state.js` / `gestures.js` / `one-euro.js` / `public/hand-worker.js`）
 
-- **离线识别**：`HandLandmarker` (`runningMode: VIDEO`, `numHands: 1`) 跑在 module Worker；`FilesetResolver.forVisionTasks('/mediapipe/wasm')` + `/models/hand_landmarker.task`。GPU delegate 不可用时自动切换 CPU。
+- **离线识别**：`HandLandmarker` (`runningMode: VIDEO`, `numHands: 1`) 跑在 module Worker（iOS 走主线程 CPU delegate）；`FilesetResolver.forVisionTasks('/mediapipe/wasm')` + `/models/hand_landmarker.task`。检测 / 存在 / 跟踪置信度均 0.4，GPU delegate 不可用时自动切换 CPU。
 - **Worker 加载方式**：tasks-vision 1.2.3 的 FilesetResolver 依赖经典脚本注入把 `ModuleFactory` 挂到 `self`，module Worker 里没有 `importScripts`；因此 Worker 先 `fetch` + 间接 `eval` 求值 `vision_wasm_internal.js`，再给 `importScripts` 提供空实现。
-- **帧泵**：`FRAME_INTERVAL 25ms`，busy 标志防堆积，`createImageBitmap(video)` 用 transfer 转移并在 `finally` 里 `close()`；`detectForVideo` 时间戳严格递增。
+- **帧泵**：桌面 `FRAME_INTERVAL 25ms`、移动端 66ms，busy 标志防堆积，`createImageBitmap(video)` 用 transfer 转移并在 `finally` 里 `close()`；`detectForVideo` 时间戳严格递增。
 - **尺度处理**：MediaPipe 的 x 归一化到图像宽、y 归一化到图像高，两者尺度不同。`analyze(lms, aspect)` 先把 x 乘 `videoWidth/videoHeight` 统一尺度，之后所有判据都用「/ 掌宽」的无量纲比值，手离镜头远近不影响分类。预览画面做了 `scaleX(-1)` CSS 镜像，`palmX` 取 `1 - palm.x/aspect` 同步镜像。
 
 **伸指判据**：`tipPalm = 指尖到掌心距离 / 掌宽`。伸展 = `tipPalm > 1.05` 且 `tipPalm > pipPalm * 1.18`；收拢 = `tipPalm < 0.90`，中间留灰区避免临界抖动。
@@ -109,8 +125,8 @@ g     = 0.26 + 1.42*pow(0.68*band + 0.32*patch, 1.65)
 
 | 手势 | 判据 |
 | :--- | :--- |
-| 握拳 → 圣诞树 | 0 指伸展且 `avgTip < 0.90` |
-| 露掌心 → 爆炸 | ≥3 指伸展且 `avgTip > 1.05` |
+| 握拳 → 圣诞树 | 0 指伸展、`avgTip < 1.00`，且 `P(0).y - P(9).y > palmWidth * 0.5`（手腕在中指根下方） |
+| 露掌心 → 爆炸 | ≥3 指伸展且 `avgTip > 0.98` |
 | V 字 → 星云 | 食指 + 中指伸展、无名指 + 小指收拢；`dist(8,12)/palmWidth > 0.50`（两指确实张开）；`dist(4,8)/palmWidth > 0.40`（排除比心） |
 | 交错比心 → 爱心 | 见下方三条；与 V 字互斥（`&& !vSign`） |
 
@@ -122,7 +138,7 @@ g     = 0.26 + 1.42*pow(0.68*band + 0.32*patch, 1.65)
 
 两指紧贴、投影上看不出交叉时，另有替代理由 `pinchOK = pinchClose && frontAhead && (indexLead || othersFolded >= 2 || front > 0.12)`。`crossAlt`（食指×中指指节交错）只作诊断输出、不参与判定，以免抢走 V 字。
 
-**状态机**：四个独立手势一一对应四形态（`fist→tree / open→burst / v→nebula / heart→heart`），同一手势连续 3 帧才触发 + 触发后 450ms 冷却，不使用时序组合技。优先级 `比心 > V 字 > 握拳 > 露掌心`，只用于兜底边界态。
+**状态机**：四个独立手势一一对应四形态（`fist→tree / open→burst / v→nebula / heart→heart`），同一手势连续 2 帧触发 + 触发后 380ms 冷却，确认途中允许夹 2 帧「未识别」不清零，不使用时序组合技。优先级 `比心 > V 字 > 握拳 > 露掌心`，只用于兜底边界态。
 
 **连续量（左右位置 → 单向倍率）**：手掌中心 `palmX - 0.5` 经 **One Euro 滤波**（`minCutoff 1.1 / beta 0.012 / dCutoff 1.0`）+ 死区 0.035 + `rotationGain 3.2` 得到 `swing[-1,1]`（左负右正，画面边缘约 ±1），`scene._loop` 再做 `smooth 0.18s` 指数阻尼。左右只调快慢、不控方向：`rateOf(s,min,max) = 1 + (s >= 0 ? max-1 : 1-min)·s`。
 
@@ -139,7 +155,7 @@ g     = 0.26 + 1.42*pow(0.68*band + 0.32*patch, 1.65)
 
 ---
 
-## 6. 质量指标
+## 7. 质量指标
 
 | 项 | 结果 |
 | :--- | :--- |
@@ -148,21 +164,24 @@ g     = 0.26 + 1.42*pow(0.68*band + 0.32*patch, 1.65)
 | 离线 | wasm / 模型 / 运行库全部本地副本，断网可跑 |
 | 手势回归 | `src/regression.js` 合成 landmarks 全通过（`pass: true` / `crossOnlyHeart: true`） |
 | 缩放 | 主体长宽各不超过屏幕 80%，树 0.873 / 爆炸 1 / 星云 0.946 / 爱心 0.993 的 zoomLimit |
+| 移动端 | 触屏设备渲染像素比上限 1.5，胶囊按钮 ≥44px，iOS Safari 可用前置摄像头识别手势 |
 | 控制台 | dev server 下 0 error |
 
 > 摄像头权限请在**系统浏览器**（Chrome / Edge / Safari）打开 `http://127.0.0.1:5174/` 并允许；部分内嵌 webview 不授予摄像头权限，此时说明框状态行会给出权限拒绝提示。真机调阈值可在 console 调 `window.particleTree.setDiag(true)`，用它区分「没有 landmarks」和「有 landmarks 但判据不达标」。
 
 ---
 
-## 7. 调试句柄
+## 8. 调试句柄
 
-`window.particleTree.getInfo()` 返回形态、权重、drawCalls、Bloom、FPS、缩放、旋转、手势状态、`fullscreen` / `infoShow` / `clean` / `immersiveFallback` / `diag`，以及 `swing / rates{spin,nebula,heart} / heartPhase / spin / fireworks`。
+`window.particleTree.getInfo()` 返回形态、权重、drawCalls、Bloom、FPS、缩放、旋转、手势状态、`fullscreen` / `infoShow` / `clean` / `immersiveFallback` / `diag`，以及 `swing / rates{spin,nebula,heart} / heartPhase / spin / fireworks` 和 `camera`（`secure` / `ready` / `videoReady` / 帧宽高 / 是否触屏），真机排查摄像头问题时可在 console 直接读。
+
+真机排障在地址后加 `?diag=1`：屏幕顶部常显链路诊断（安全上下文、摄像头帧、识别路径与 delegate、采集 / 发送 / 回传 / 检测到手的计数、最近错误、实时手势判据），沉浸视图下也不隐藏；`getInfo().diagStats` 返回同样数据。
 
 `setDiag(on)` 强制诊断，`setClean(on)` 在全屏 / 沉浸态下切 `body.clean`，`setSwing(v)` 直接注入 `swing[-1,1]` 便于量化速率；`setShape() / setZoom() / setRotation() / startGesture() / stopGesture() / injectLandmarks(lms, aspect)` 可直接调用，配合 `regression.js` 导出的 `hand(kind)` 做真机阈值调试（合成手型传 `aspect = 1`，真实 landmarks 省略则用视频长宽比）。
 
 ---
 
-## 8. 目录结构
+## 9. 目录结构
 
 ```
 particle-christmas-tree/

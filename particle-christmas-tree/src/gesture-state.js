@@ -120,8 +120,10 @@ export function analyze(lms, aspect = 1) {
   let gesture = 'none';
   if (heart) gesture = 'heart';
   else if (vSign) gesture = 'v';
-  else if (extended === 0 && avgTip < GESTURE.foldTip) gesture = 'fist';
-  else if (extended >= 3 && avgTip > GESTURE.extendTip) gesture = 'open';
+  // 握拳 / 张掌按平均指尖距放宽，握拳另要求手腕在中指根下方（横搭的手不算）
+  else if (extended === 0 && avgTip < GESTURE.fistTip
+      && P(0).y - P(9).y > palmWidth * 0.5) gesture = 'fist';
+  else if (extended >= 3 && avgTip > GESTURE.openTip) gesture = 'open';
 
   return {
     gesture,
@@ -152,7 +154,13 @@ export class GestureStateMachine {
   /** 返回本次是否触发了形态切换 */
   push(gesture, now) {
     this.lastGesture = gesture;
-    if (gesture === 'none') { this.candidate = 'none'; this.frames = 0; return false; }
+    if (gesture === 'none') {
+      // 确认途中夹一两帧「未识别」不清零，连续丢帧才放弃（真机单帧抖动很常见）
+      this.misses = (this.misses || 0) + 1;
+      if (this.misses > GESTURE.missTolerance) { this.candidate = 'none'; this.frames = 0; }
+      return false;
+    }
+    this.misses = 0;
     if (gesture !== this.candidate) { this.candidate = gesture; this.frames = 0; }
     this.frames++;
     if (this.frames < GESTURE.confirmFrames) return false;
@@ -166,5 +174,5 @@ export class GestureStateMachine {
     return true;
   }
 
-  reset() { this.candidate = 'none'; this.frames = 0; }
+  reset() { this.candidate = 'none'; this.frames = 0; this.misses = 0; }
 }
